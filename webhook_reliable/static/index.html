@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webhook Reliable</title><link rel="stylesheet" href="/app.css"><script defer src="/app.js"></script>
+</head>
+<body>
+<header><strong>Webhook Reliable</strong><span>Local synthetic event lab</span></header>
+<main>
+<div class="intro"><h1>Delivery operations</h1><p>Practice authenticated webhook intake, idempotency and retry handling in a durable local queue.</p></div>
+<section class="metrics" aria-label="Queue metrics">
+  <article>Queued<strong id="queued">—</strong></article><article>Waiting for retry<strong id="retry">—</strong></article>
+  <article>Processed<strong id="processed">—</strong></article><article>Dead-letter<strong id="dead-letter">—</strong></article>
+</section>
+<div class="columns">
+<section class="panel">
+<h2>Submit a synthetic event</h2>
+<form id="demo"><label for="event-type">Event type</label><select id="event-type"><option>order.created</option><option>invoice.paid</option><option>ticket.opened</option></select>
+<label for="mode">Simulated handler behavior</label><select id="mode"><option value="healthy">Success on first attempt</option><option value="transient" selected>Transient failure → success</option><option value="permanent">Persistent failure → dead-letter</option></select>
+<button type="submit">Sign and enqueue event</button></form>
+<div class="divider"></div><h2>Queue worker</h2><p>Process up to 20 eligible events. Failed handlers wait 1 second before the second attempt and 2 seconds before the third.</p>
+<button class="secondary" id="process">Process due events</button><p role="status" id="message"></p>
+</section>
+<section class="panel"><div class="heading"><h2>Delivery detail</h2><span id="status"></span></div>
+<div id="placeholder"><p>Select a delivery below to inspect its processing attempts.</p></div>
+<div id="detail" hidden><dl><dt>Delivery ID</dt><dd id="delivery-id"></dd><dt>Event</dt><dd id="delivery-event"></dd><dt>Next eligible processing time</dt><dd id="next"></dd></dl><h3>Attempt trace</h3><div class="scroll"><table><thead><tr><th>Attempt</th><th>Time</th><th>Result</th></tr></thead><tbody id="trace"></tbody></table></div></div>
+</section></div>
+<section class="panel"><div class="heading"><h2>Latest deliveries</h2><button class="secondary" id="refresh">Refresh</button></div><div class="scroll"><table><thead><tr><th>Delivery ID</th><th>Event</th><th>State</th><th>Attempts</th><th>Received</th><th>Details</th></tr></thead><tbody id="events"></tbody></table></div></section>
+<footer>Portfolio prototype • Synthetic events only • Local SQLite queue</footer>
+</main></body></html>
