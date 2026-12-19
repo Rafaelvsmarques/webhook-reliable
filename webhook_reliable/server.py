@@ -108,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
                                               self.headers.get("X-Webhook-Signature"), body)
                 self._json(status, report)
             elif self.path == "/api/demo":
-                # Local dashboard signs a strict synthetic event on the server.
+                # O painel local assina no servidor um evento fictício de esquema restrito.
                 try:
                     event = json.loads(body)
                 except (ValueError, RecursionError):

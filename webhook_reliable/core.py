@@ -83,7 +83,7 @@ class Ledger:
             db.close()
 
     def intake(self, event_id, timestamp, signature, body):
-        # Validate bounded syntactic fields before HMAC; authenticate before decoding.
+        # Valide sintaxe e tamanho antes do HMAC; autentique antes de decodificar.
         if not isinstance(event_id, str) or not ID_PATTERN.fullmatch(event_id):
             raise LabError(400, "Missing or invalid X-Webhook-Id.")
         if not isinstance(timestamp, str) or not re.fullmatch(r"[0-9]{1,12}", timestamp):
