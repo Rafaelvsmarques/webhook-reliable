@@ -118,10 +118,11 @@ class Ledger:
         Handler outcomes are simulated, without real downstream side effects.
         BEGIN IMMEDIATE serializes concurrent process calls.
         """
-        now = self.clock()
         results = []
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
+            # O início da tentativa deve refletir a hora de aquisição da reserva.
+            now = self.clock()
             rows = db.execute("""
                 SELECT * FROM deliveries WHERE state IN ('queued','retry') AND next_attempt <= ?
                 ORDER BY next_attempt, created, id LIMIT 20

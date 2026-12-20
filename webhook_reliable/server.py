@@ -69,9 +69,12 @@ class Handler(BaseHTTPRequestHandler):
         if not 1 <= size <= MAX_BODY:
             raise LabError(413, "Invalid body size.")
         try:
-            return self.rfile.read(size)
+            body = self.rfile.read(size)
         except TimeoutError:
             raise LabError(408, "Request body timed out.")
+        if len(body) != size:
+            raise LabError(400, "Incomplete request body.")
+        return body
 
     def do_GET(self):
         try:
@@ -121,8 +124,12 @@ class Handler(BaseHTTPRequestHandler):
                 status, result = ledger.intake(event_id, timestamp, sign(ledger.secret, event_id, timestamp, signed_body), signed_body)
                 self._json(status, result)
             elif self.path == "/api/process":
-                if body.strip() != b"{}":
-                    raise LabError(400, "Expected {}.")
+                try:
+                    payload = json.loads(body)
+                except (ValueError, RecursionError):
+                    raise LabError(400, "Expected an empty JSON object.")
+                if payload != {}:
+                    raise LabError(400, "Expected an empty JSON object.")
                 self._json(200, {"results": ledger.process_due()})
             else:
                 raise LabError(404, "Unknown route.")

@@ -1,4 +1,8 @@
 import json
+import http.client
+import socket
+from contextlib import contextmanager
+from unittest.mock import patch
 from pathlib import Path
 import tempfile
 import threading
@@ -107,6 +111,24 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(sum(map(len, results)), 1)
         self.assertEqual(len(self.ledger.trace("event1")["trace"]), 1)
 
+    def test_backoff_starts_after_acquiring_write_lock(self):
+        self.intake()
+        real_connection = self.ledger.connection
+
+        @contextmanager
+        def delayed_connection():
+            with real_connection() as db:
+                # Simula dois segundos de espera pelo bloqueio do SQLite.
+                self.now += 2
+                yield db
+
+        with patch.object(self.ledger, "connection", delayed_connection):
+            self.assertEqual(self.ledger.process_due()[0]["state"], "retry")
+        detail = self.ledger.trace("event1")
+        self.assertEqual(detail["trace"][0]["attempted_at"], 1002)
+        self.assertEqual(detail["next_attempt"], 1003)
+        self.assertEqual(self.ledger.process_due(), [])
+
     def test_batch_limit(self):
         for i in range(22):
             self.intake(id=f"id{i}")
@@ -152,6 +174,28 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(self.call("/api/process", b'{}')[0], 200)
         status, detail = self.call("/api/events/" + result["id"])
         self.assertEqual((status, detail["state"], len(detail["trace"])), (200, "processed", 1))
+
+    def test_truncated_request_body_does_not_intake_event(self):
+        host = f"127.0.0.1:{self.server.server_port}"
+        with socket.create_connection(("127.0.0.1", self.server.server_port), timeout=3) as client:
+            headers = (f"POST /webhooks HTTP/1.0\r\nHost: {host}\r\n"
+                       f"Content-Type: application/json\r\nContent-Length: {len(BODY) + 5}\r\n"
+                       f"X-Webhook-Id: event1\r\nX-Webhook-Timestamp: 1000\r\n"
+                       f"X-Webhook-Signature: {sign(SECRET, 'event1', '1000', BODY)}\r\n\r\n")
+            client.sendall(headers.encode("ascii") + BODY)
+            client.shutdown(socket.SHUT_WR)
+            response = http.client.HTTPResponse(client)
+            response.begin()
+            try:
+                self.assertEqual(response.status, 400)
+            finally:
+                response.close()
+        self.assertEqual(self.ledger.metrics()["queued"], 0)
+
+    def test_process_accepts_equivalent_empty_json_object(self):
+        status, data = self.call("/api/process", b"{ \n }")
+        self.assertEqual((status, data), (200, {"results": []}))
+        self.assertEqual(self.call("/api/process", b"[]")[0], 400)
 
     def test_host_and_origin_validation(self):
         self.assertEqual(self.call("/health", headers={"Host":"unknown.invalid"})[0], 400)
